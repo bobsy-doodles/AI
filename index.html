@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Custom OpenAI Chatbot</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .chat-container {
+      width: 100%;
+      max-width: 560px;
+      height: 90vh;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chat-header {
+      background: #10a37f;
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-info h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .status {
+      font-size: 0.8rem;
+      opacity: 0.9;
+    }
+
+    .settings-toggle {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .settings-toggle:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .settings-panel {
+      background: #f8f9fa;
+      border-bottom: 1px solid #e4e6eb;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .settings-panel.hidden {
+      display: none;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-group label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #4b5563;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      padding: 8px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+      border-color: #10a37f;
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .save-btn {
+      background-color: #10a37f;
+      color: white;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      align-self: flex-end;
+    }
+
+    .save-btn:hover {
+      background-color: #0e8c6d;
+    }
+
+    .chat-messages {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background-color: #fafafa;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 18px;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+    }
+
+    .message.sent {
+      background-color: #10a37f;
+      color: white;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.received {
+      background-color: #e4e6eb;
+      color: #050505;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.error {
+      background-color: #fce8e6;
+      color: #c5221f;
+      align-self: center;
+      font-size: 0.85rem;
+      border-radius: 8px;
+    }
+
+    .timestamp {
+      display: block;
+      font-size: 0.7rem;
+      margin-top: 4px;
+      opacity: 0.7;
+      text-align: right;
+    }
+
+    .chat-input-area {
+      display: flex;
+      padding: 12px 16px;
+      background: #ffffff;
+      border-top: 1px solid #e4e6eb;
+      gap: 10px;
+    }
+
+    .chat-input-area input {
+      flex: 1;
+      padding: 10px 16px;
+      border: 1px solid #ccd0d5;
+      border-radius: 20px;
+      outline: none;
+      font-size: 0.95rem;
+    }
+
+    .chat-input-area input:focus {
+      border-color: #10a37f;
+    }
+
+    .chat-input-area button {
+      background-color: #10a37f;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 20px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .chat-input-area button:hover {
+      background-color: #0e8c6d;
+    }
+
+    .chat-input-area button:disabled {
+      background-color: #9aa0a6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="chat-container">
+    <div class="chat-header">
+      <div class="header-info">
+        <h2 id="botTitle">My AI Assistant</h2>
+        <span class="status" id="statusText">● Ready</span>
+      </div>
+      <button class="settings-toggle" id="toggleSettingsBtn">⚙️ Settings</button>
+    </div>
+
+    <div class="settings-panel" id="settingsPanel">
+      <div class="form-group">
+        <label for="apiKeyInput">OpenAI API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="sk-..." />
+      </div>
+      <div class="form-group">
+        <label for="botNameInput">AI Name</label>
+        <input type="text" id="botNameInput" value="My AI Assistant" placeholder="e.g., Chef Mario, Code Buddy" />
+      </div>
+      <div class="form-group">
+        <label for="botPurposeInput">What is this AI used for? (Instructions)</label>
+        <textarea id="botPurposeInput" placeholder="e.g., You are a helpful fitness coach who gives short, encouraging workout advice.">You are a helpful, friendly AI assistant.</textarea>
+      </div>
+      <button class="save-btn" id="saveSettingsBtn">Save & Start Chat</button>
+    </div>
+
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <form class="chat-input-area" id="chatForm">
+      <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off" required />
+      <button type="submit" id="sendBtn">Send</button>
+    </form>
+  </div>
+
+  <script>
+    const settingsPanel = document.getElementById('settingsPanel');
+    const toggleSettingsBtn = document.getElementById('toggleSettingsBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const botNameInput = document.getElementById('botNameInput');
+    const botPurposeInput = document.getElementById('botPurposeInput');
+    const botTitle = document.getElementById('botTitle');
+
+    const chatForm = document.getElementById('chatForm');
+    const messageInput = document.getElementById('messageInput');
+    const chatMessages = document.getElementById('chatMessages');
+    const statusText = document.getElementById('statusText');
+    const sendBtn = document.getElementById('sendBtn');
+
+    let conversationHistory = [];
+
+    function getCurrentTime() {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function appendMessage(text, type) {
+      const msgDiv = document.createElement('div');
+      msgDiv.classList.add('message', type);
+      msgDiv.textContent = text;
+
+      if (type !== 'error') {
+        const timeSpan = document.createElement('span');
+        timeSpan.classList.add('timestamp');
+        timeSpan.textContent = getCurrentTime();
+        msgDiv.appendChild(timeSpan);
+      }
+
+      chatMessages.appendChild(msgDiv);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function initializeChat() {
+      const name = botNameInput.value.trim() || 'AI Assistant';
+      const purpose = botPurposeInput.value.trim() || 'You are a helpful assistant.';
+
+      botTitle.textContent = name;
+      chatMessages.innerHTML = '';
+
+      conversationHistory = [
+        {
+          role: 'system',
+          content: `Your name is ${name}. ${purpose}`
+        }
+      ];
+
+      appendMessage(`Hi! I'm ${name}. How can I help you today?`, 'received');
+    }
+
+    toggleSettingsBtn.addEventListener('click', () => {
+      settingsPanel.classList.toggle('hidden');
+    });
+
+    saveSettingsBtn.addEventListener('click', () => {
+      if (!apiKeyInput.value.trim()) {
+        alert('Please enter your OpenAI API key first.');
+        return;
+      }
+      initializeChat();
+      settingsPanel.classList.add('hidden');
+      messageInput.focus();
+    });
+
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = messageInput.value.trim();
+      const apiKey = apiKeyInput.value.trim();
+
+      if (!apiKey) {
+        settingsPanel.classList.remove('hidden');
+        appendMessage('Please enter your OpenAI API key in the settings panel above.', 'error');
+        return;
+      }
+      if (!text) return;
+
+      appendMessage(text, 'sent');
+      messageInput.value = '';
+      sendBtn.disabled = true;
+      statusText.textContent = 'Typing...';
+
+      conversationHistory.push({
+        role: 'user',
+        content: text
+      });
+
+      try {
+        const response = await fetch('https://openai.com', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            messages: conversationHistory
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error?.message || 'Failed to get a response from OpenAI.');
+        }
+
+        const aiReply = data.choices?.[0]?.message?.content || 'No response received.';
+
+        conversationHistory.push({
+          role: 'assistant',
+          content: aiReply
+        });
+
+        appendMessage(aiReply, 'received');
+      } catch (err) {
+        conversationHistory.pop();
+        appendMessage(`Error: ${err.message}`, 'error');
+      } finally {
+        statusText.textContent = '● Ready';
+        sendBtn.disabled = false;
+        messageInput.focus();
+      }
+    });
+
+    initializeChat();
+  </script>
+
+</body>
+</html>
